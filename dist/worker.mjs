@@ -7384,7 +7384,8 @@ import { execFile } from "child_process";
 import { randomUUID } from "crypto";
 import { access, mkdir, readFile, rename, rm, writeFile } from "fs/promises";
 import { homedir, tmpdir } from "os";
-import { basename, dirname, isAbsolute as isAbsolute2, join, relative as relative2, resolve as resolve2, sep } from "path";
+import { basename, delimiter, dirname, isAbsolute as isAbsolute2, join, relative as relative2, resolve as resolve2, sep } from "path";
+import { fileURLToPath } from "url";
 import { promisify } from "util";
 var import_yaml = __toESM(require_dist(), 1);
 
@@ -7819,6 +7820,17 @@ var defaultCliRunner = async (executable, args, options) => {
     };
   }
 };
+function augmentedPath(currentPath) {
+  const existing = (currentPath ?? "").split(delimiter).filter(Boolean);
+  const extras = process.platform === "win32" ? [join(homedir(), ".local", "bin")] : [join(homedir(), ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"];
+  for (const dir of extras) {
+    if (!existing.includes(dir)) existing.push(dir);
+  }
+  return existing.join(delimiter);
+}
+function isSignedElectronHost() {
+  return Boolean(process.versions.electron) || process.execPath.includes("Orca.app");
+}
 var CliFaFaBackend = class {
   constructor(cliPathInput = "", runner = defaultCliRunner) {
     this.cliPathInput = cliPathInput;
@@ -7831,22 +7843,30 @@ var CliFaFaBackend = class {
   defaultHome() {
     return defaultHomeDir();
   }
-  async resolveExecutable() {
+  async resolveInvocation() {
     const configured = this.cliPathInput.trim();
-    if (configured) return configured;
+    if (configured) return { executable: configured, prefixArgs: [] };
     const homeBin = join(homedir(), ".local", "bin", process.platform === "win32" ? "fafa.cmd" : "fafa");
     try {
       await access(homeBin);
-      return homeBin;
+      return { executable: homeBin, prefixArgs: [] };
     } catch {
-      return process.platform === "win32" ? "fafa.cmd" : "fafa";
     }
+    try {
+      const workerDir = dirname(fileURLToPath(import.meta.url));
+      const monorepoCli = resolve2(workerDir, "../../../cli/dist/bin.js");
+      await access(monorepoCli);
+      return { executable: "node", prefixArgs: [monorepoCli] };
+    } catch {
+    }
+    return { executable: process.platform === "win32" ? "fafa.cmd" : "fafa", prefixArgs: [] };
   }
   async runJson(args, options = {}) {
-    const executable = await this.resolveExecutable();
-    const fullArgs = ["--json", ...options.home ? ["--home", options.home] : [], ...args];
+    const { executable, prefixArgs } = await this.resolveInvocation();
+    const fullArgs = [...prefixArgs, "--json", ...options.home ? ["--home", options.home] : [], ...args];
     const env = {
       ...process.env,
+      PATH: augmentedPath(process.env.PATH),
       ...options.home ? { FAFA_HOME: options.home } : {},
       ...options.locale ? { FAFA_LANGUAGE: options.locale } : {},
       ...options.extraEnv
@@ -8247,6 +8267,7 @@ var CliFaFaBackend = class {
 };
 var cachedApplicationModulesPromise;
 async function tryLoadApplicationModules() {
+  if (isSignedElectronHost()) return null;
   if (!cachedApplicationModulesPromise) {
     cachedApplicationModulesPromise = (async () => {
       try {
