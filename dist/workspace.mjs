@@ -31,7 +31,7 @@ import {
 } from "orca";
 
 // ../../packages/i18n/dist/index.js
-function normalizeLocale(input, fallback = "en") {
+function normalizeLocale(input, fallback = "zh-CN") {
   const normalized = input?.trim().replaceAll("_", "-").toLowerCase();
   if (!normalized) return fallback;
   return normalized === "zh" || normalized.startsWith("zh-") ? "zh-CN" : "en";
@@ -319,7 +319,7 @@ var ORCA_MESSAGES = {
   }
 };
 function resolveOrcaLocale(language) {
-  return normalizeLocale(language, "en");
+  return normalizeLocale(language, "zh-CN");
 }
 function createOrcaTranslator(language) {
   return createTranslator(resolveOrcaLocale(language), ORCA_MESSAGES);

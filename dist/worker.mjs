@@ -7393,7 +7393,7 @@ var import_yaml = __toESM(require_dist(), 1);
 import { isAbsolute, relative, resolve } from "path";
 
 // ../../packages/i18n/dist/index.js
-function normalizeLocale(input, fallback = "en") {
+function normalizeLocale(input, fallback = "zh-CN") {
   const normalized = input?.trim().replaceAll("_", "-").toLowerCase();
   if (!normalized) return fallback;
   return normalized === "zh" || normalized.startsWith("zh-") ? "zh-CN" : "en";
@@ -7681,7 +7681,7 @@ var ORCA_MESSAGES = {
   }
 };
 function resolveOrcaLocale(language) {
-  return normalizeLocale(language, "en");
+  return normalizeLocale(language, "zh-CN");
 }
 function createOrcaTranslator(language) {
   return createTranslator(resolveOrcaLocale(language), ORCA_MESSAGES);
@@ -8936,7 +8936,7 @@ var FaFaOrcaController = class {
     await backend.initProject(targetRoot);
     await this.orca.storage.set(STORAGE_ACTIVE_PROJECT, targetRoot);
     const state = await this.refresh(localeInput, "initLibrary");
-    await this.notify("FaFa", `Initialized fafa.config.yaml in ${basename2(targetRoot)}`);
+    await this.notify(t("app.title"), `\u5DF2\u521D\u59CB\u5316\u5185\u5BB9\u5E93 fafa.config.yaml\uFF1A${basename2(targetRoot)}`);
     return state;
   }
   async resolveWorkspaceIdForRoot(root) {
@@ -9070,7 +9070,10 @@ var FaFaOrcaController = class {
     const settings = await this.readSettings();
     const backend = await this.resolveBackend(settings);
     const summary = await backend.installBrowser(settings.home);
-    await this.notify("FaFa", `Export browser ready (${summary.source ?? "managed"})`);
+    await this.notify(
+      createOrcaTranslator()("app.title"),
+      createOrcaTranslator()("export.browserInstalled", { source: summary.source ?? "managed" })
+    );
     return { status: "installed", browser: summary };
   }
   async planDraft(input) {
@@ -9107,7 +9110,13 @@ var FaFaOrcaController = class {
       { activeProjectRoot: resolvedRoot, selectedArticlePath: input.articlePath },
       "pushDraft"
     );
-    await this.notify("FaFa", `WeChat draft ${receipt.action} (${receipt.mediaId})`);
+    await this.notify(
+      t("app.title"),
+      t("draft.pushSucceeded", {
+        action: receipt.action === "created" ? t("draft.actionCreated") : t("draft.actionUpdated"),
+        mediaId: receipt.mediaId
+      })
+    );
     return receipt;
   }
   async selectAccount(root, accountId, localeInput) {
@@ -9244,50 +9253,51 @@ function createWorkerActivation(dependencies = {}) {
     orca.panels.handle("fafa.probeAccount", async (input) => controller.probeAccount(input.accountId));
     orca.commands.register("fafa.refresh", async () => {
       const state = await controller.refresh(void 0, "command.refresh");
-      return `FaFa refreshed (${state.projects.length} libraries)`;
+      return `\u53D1\u53D1\u5DF2\u5237\u65B0\uFF08\u5171 ${state.projects.length} \u4E2A\u5185\u5BB9\u5E93\uFF09`;
     });
     orca.commands.register("fafa.initializeLibrary", async () => {
       const state = await controller.initLibrary();
-      return `Initialized FaFa library at ${state.activeProjectRoot ?? ""}`;
+      return `\u5DF2\u521D\u59CB\u5316\u53D1\u53D1\u5185\u5BB9\u5E93\uFF1A${state.activeProjectRoot ?? ""}`;
     });
     orca.commands.register("fafa.openConfig", async () => {
       const result = await controller.openConfig();
-      return result.opened ? `Opened ${result.path}` : `Config at ${result.path}`;
+      return result.opened ? `\u5DF2\u6253\u5F00\u914D\u7F6E\u6587\u4EF6\uFF1A${result.path}` : `\u914D\u7F6E\u6587\u4EF6\u8DEF\u5F84\uFF1A${result.path}`;
     });
     orca.commands.register("fafa.checkActiveArticle", async () => {
       const state = await controller.getState();
       if (!state.activeProjectRoot || !state.selectedArticlePath) {
-        return "No active FaFa article selected.";
+        return "\u5F53\u524D\u672A\u9009\u4E2D\u6587\u7AE0\u3002";
       }
       const check = await controller.checkArticle(state.activeProjectRoot, state.selectedArticlePath);
-      return check.ok ? `Check passed: ${check.title} (${check.warningCount} warnings)` : `Check failed: ${check.title} (${check.errorCount} errors, ${check.warningCount} warnings)`;
+      return check.ok ? `\u6821\u9A8C\u901A\u8FC7\uFF1A${check.title}\uFF08${check.warningCount} \u4E2A\u8B66\u544A\uFF09` : `\u6821\u9A8C\u672A\u901A\u8FC7\uFF1A${check.title}\uFF08${check.errorCount} \u4E2A\u9519\u8BEF\uFF0C${check.warningCount} \u4E2A\u8B66\u544A\uFF09`;
     });
     orca.commands.register("fafa.previewActiveArticle", async () => {
       const state = await controller.getState();
       if (!state.activeProjectRoot || !state.selectedArticlePath) {
-        return "No active FaFa article selected.";
+        return "\u5F53\u524D\u672A\u9009\u4E2D\u6587\u7AE0\u3002";
       }
       orca.panels.post("fafa.previewRequested", {
         root: state.activeProjectRoot,
         articlePath: state.selectedArticlePath
       });
-      return `Preview refreshed: ${state.selectedArticlePath}`;
+      return `\u5DF2\u5237\u65B0\u9884\u89C8\uFF1A${state.selectedArticlePath}`;
     });
     orca.commands.register("fafa.planActiveDraft", async () => {
       const state = await controller.getState();
       if (!state.activeProjectRoot || !state.selectedArticlePath) {
-        return "No active FaFa article selected.";
+        return "\u5F53\u524D\u672A\u9009\u4E2D\u6587\u7AE0\u3002";
       }
       const plan = await controller.planDraft({
         root: state.activeProjectRoot,
         articlePath: state.selectedArticlePath,
         ...state.selectedAccountId ? { accountId: state.selectedAccountId } : {}
       });
-      return `Preflight ${plan.action} for ${plan.accountName} (${plan.uploads} uploads, ${plan.reusedUploads} reused, hash ${plan.buildHash.slice(0, 10)})`;
+      const actionLabel = plan.action === "create" ? "\u65B0\u5EFA\u8349\u7A3F" : "\u66F4\u65B0\u8349\u7A3F";
+      return `\u9884\u68C0\u5B8C\u6210\uFF08${actionLabel}\uFF09\uFF1A\u8D26\u53F7 ${plan.accountName}\uFF0C\u5F85\u4E0A\u4F20 ${plan.uploads} \u4E2A\uFF0C\u590D\u7528 ${plan.reusedUploads} \u4E2A\uFF0C\u54C8\u5E0C ${plan.buildHash.slice(0, 10)}`;
     });
     orca.commands.register("fafa.installExportBrowser", async () => {
       const installed = await controller.installBrowser();
-      return `Export browser installed (${installed.browser.source ?? "managed"})`;
+      return `\u5BFC\u51FA\u6D4F\u89C8\u5668\u5DF2\u5C31\u7EEA\uFF08${installed.browser.source ?? "managed"}\uFF09`;
     });
     activeDisposables = [
       orca.events.on("workspace.changed", async () => {
